@@ -1,0 +1,209 @@
+@baseUrl = http://localhost:3000
+@adminEmail = admin@admin.com
+@adminPassword = test123
+@userEmail = user@example.com
+@userPassword = password123
+@adminToken = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6MSwiZW1haWwiOiJhZG1pbkBhZG1pbi5jb20iLCJyb2xlIjoiYWRtaW4iLCJpYXQiOjE3NzAxMDgyMzUsImV4cCI6MTc3MDE5NDYzNX0.9oKDhUMTPpEZiosClVPu7_s-mJKLIb5WRpFY-ZDDIGU
+# ==============================================================================
+# HEALTH CHECK
+# ==============================================================================
+
+### Health Check
+GET {{baseUrl}}/
+
+# ==============================================================================
+# AUTHENTICATION
+# ==============================================================================
+
+### Login Admin
+# @name loginAdmin
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{adminEmail}}",
+  "password": "{{adminPassword}}"
+}
+
+### Login User
+# @name loginUser
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{userEmail}}",
+  "password": "{{userPassword}}"
+}
+
+### Register New User
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "nama": "New Guest",
+  "email": "guest_{{$randomInt}}@example.com",
+  "password": "password123",
+  "role": "user"
+}
+
+### Get Profile (Admin)
+GET {{baseUrl}}/auth/profile
+Authorization: Bearer {{adminToken}}
+
+# ==============================================================================
+# USERS
+# ==============================================================================
+
+### Get All Users (Admin Only)
+GET {{baseUrl}}/users
+Authorization: Bearer {{adminToken}}
+
+### Get User By ID (Admin Only)
+GET {{baseUrl}}/users/1
+Authorization: Bearer {{adminToken}}
+
+### Create User (Admin Only)
+# @name createUser
+POST {{baseUrl}}/users
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "nama": "New Admin",
+  "email": "admin_{{$randomInt}}@example.com",
+  "password": "password123",
+  "role": "admin"
+}
+
+@createdUserId = {{createUser.response.body.id}}
+
+### Update User (Admin Only)
+PUT {{baseUrl}}/users/{{createdUserId}}
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "nama": "Updated Admin Name"
+}
+
+### Delete User (Admin Only)
+DELETE {{baseUrl}}/users/{{createdUserId}}
+Authorization: Bearer {{adminToken}}
+
+# ==============================================================================
+# ROOMS (ITEMS)
+# ==============================================================================
+
+### Get All Rooms (Public)
+GET {{baseUrl}}/rooms
+
+### Get Room By ID (Public)
+GET {{baseUrl}}/rooms/1
+
+### Create Room (Admin Only)
+# @name createRoom
+POST {{baseUrl}}/rooms
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "type_name": "Penthouse Suite",
+  "description": "Luxurious suite on the top floor",
+  "price_per_night": 1500000,
+  "bed_type": "double",
+  "has_ac": true,
+  "has_fan": true,
+  "total_rooms": 2,
+  "image_url": "http://example.com/penthouse.jpg"
+}
+
+@roomId = {{createRoom.response.body.data.id}}
+
+### Update Room (Admin Only)
+PUT {{baseUrl}}/rooms/{{roomId}}
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "price_per_night": 1600000,
+  "total_rooms": 3
+}
+
+### Delete Room (Admin Only)
+DELETE {{baseUrl}}/rooms/{{roomId}}
+Authorization: Bearer {{adminToken}}
+
+# ==============================================================================
+# BOOKINGS
+# ==============================================================================
+
+### Get All Bookings (Admin sees all, User sees own)
+GET {{baseUrl}}/bookings
+Authorization: Bearer {{adminToken}}
+
+### Create Booking (User)
+# @name createBooking
+POST {{baseUrl}}/bookings
+Content-Type: application/json
+Authorization: Bearer {{loginUser.response.body.token}}
+
+{
+  "room_id": 1,
+  "room_count": 1,
+  "check_in_date": "2026-06-01",
+  "check_out_date": "2026-06-05",
+  "notes": "Honeymoon Trip"
+}
+
+@bookingId = {{createBooking.response.body.data.id}}
+
+### Get Booking By ID
+GET {{baseUrl}}/bookings/{{bookingId}}
+Authorization: Bearer {{loginUser.response.body.token}}
+
+### Update Booking (User - Only if Pending)
+PUT {{baseUrl}}/bookings/{{bookingId}}
+Content-Type: application/json
+Authorization: Bearer {{loginUser.response.body.token}}
+
+{
+  "notes": "Honeymoon Trip - Please add flowers"
+}
+
+### Approve Booking (Admin Only)
+POST {{baseUrl}}/bookings/{{bookingId}}/approve
+Authorization: Bearer {{adminToken}}
+
+### Check In (Admin Only)
+POST {{baseUrl}}/bookings/{{bookingId}}/check-in
+Authorization: Bearer {{adminToken}}
+
+### Check Out (Admin Only)
+POST {{baseUrl}}/bookings/{{bookingId}}/check-out
+Authorization: Bearer {{adminToken}}
+
+### Reject Booking (Admin Only - Create another one first to test)
+# 1. Create another booking
+# @name createBookingForReject
+POST {{baseUrl}}/bookings
+Content-Type: application/json
+Authorization: Bearer {{loginUser.response.body.token}}
+
+{
+  "room_id": 2,
+  "room_count": 1,
+  "check_in_date": "2026-07-01",
+  "check_out_date": "2026-07-05",
+  "notes": "This will be rejected"
+}
+
+@rejectBookingId = {{createBookingForReject.response.body.data.id}}
+
+# 2. Reject it
+POST {{baseUrl}}/bookings/{{rejectBookingId}}/reject
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "notes": "Sorry, room under maintenance."
+}
