@@ -11,7 +11,8 @@ import {
   faUsers,
   faShieldHalved,
   faMicrochip,
-  faGlobe
+  faGlobe,
+  faCreditCard // Tambahkan icon credit card
 } from "@fortawesome/free-solid-svg-icons";
 
 const Sidebar = ({ isOpen, toggleSidebar }) => {
@@ -57,7 +58,7 @@ const Sidebar = ({ isOpen, toggleSidebar }) => {
       </div>
 
       {/* Navigation Links */}
-      <nav className="mt-6 flex-1 space-y-1.5 px-2">
+      <nav className="mt-6 flex-1 space-y-1.5 px-2 overflow-y-auto custom-scrollbar">
         <NavLink to="/admin" end className={navLinkClass}>
           {({ isActive }) => (
             <>
@@ -94,6 +95,19 @@ const Sidebar = ({ isOpen, toggleSidebar }) => {
           )}
         </NavLink>
 
+        {/* MENU PEMBAYARAN (BARU) */}
+        <NavLink to="/admin/payments" className={navLinkClass}>
+          {({ isActive }) => (
+            <>
+              <div className={`w-6 flex justify-center text-lg transition-transform duration-500 ${isActive ? "scale-110" : "group-hover:scale-110"}`}>
+                <FontAwesomeIcon icon={faCreditCard} />
+              </div>
+              {isOpen && <span className="font-bold uppercase tracking-wider text-[10px]">Pembayaran</span>}
+              {isActive && <div className="absolute right-0 top-1/2 -translate-y-1/2 w-1 h-8 bg-blue-600 rounded-l-full shadow-[0_0_15px_rgba(37,99,235,0.5)]"></div>}
+            </>
+          )}
+        </NavLink>
+
         <NavLink to="/admin/staff" className={navLinkClass}>
           {({ isActive }) => (
             <>
@@ -122,9 +136,7 @@ const Sidebar = ({ isOpen, toggleSidebar }) => {
       </nav>
 
       {/* FOOTER */}
-      <div className="p-4 border-t border-white/5 bg-white/2">
-
-
+      <div className="p-4 border-t border-white/5 bg-white/2 mt-auto">
         <div className="space-y-0.5">
           <button
             onClick={handleLogout}
@@ -138,26 +150,29 @@ const Sidebar = ({ isOpen, toggleSidebar }) => {
         </div>
       </div>
 
+      {/* Profile Toggle & Section */}
+      <div className="px-4 mb-4">
+        <div className="p-3 bg-slate-900 rounded-2xl border border-white/5">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-slate-800 flex items-center justify-center text-blue-500 text-xs shadow-md">
+              <FontAwesomeIcon icon={faUsers} />
+            </div>
+            {isOpen && (
+              <div className="flex-1 overflow-hidden">
+                <p className="text-[10px] font-bold text-white uppercase truncate">{user.nama?.split(' ')[0] || "User"}</p>
+                <p className="text-[8px] font-medium text-slate-500 uppercase tracking-widest truncate">{user.role}</p>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
       <button
         onClick={toggleSidebar}
         className={`absolute hover:cursor-pointer bottom-32 -right-4 w-8 h-8 rounded-full bg-blue-600 text-white items-center justify-center text-xs shadow-xl shadow-blue-500/30 border-4 border-slate-950 transition-all hidden lg:flex ${!isOpen && "rotate-180"}`}
       >
         <FontAwesomeIcon icon={faChevronLeft} />
       </button>
-
-      <div className="p-3 bg-slate-900 rounded-2xl border border-white/5 mb-4">
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-slate-800 flex items-center justify-center text-blue-500 text-xs shadow-md">
-            <FontAwesomeIcon icon={faUsers} />
-          </div>
-          {isOpen && (
-            <div className="flex-1 overflow-hidden">
-              <p className="text-[10px] font-bold text-white uppercase truncate">{user.nama?.split(' ')[0] || "User"}</p>
-              <p className="text-[8px] font-medium text-slate-500 uppercase tracking-widest truncate">{user.role}</p>
-            </div>
-          )}
-        </div>
-      </div>
     </aside>
   );
 };

@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
-import { roomService, bookingService } from "../../services/api";
+import { roomService } from "../../services/api";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faCalendarAlt,
@@ -57,11 +57,12 @@ const Reserve = () => {
     fetchRoom();
   }, [id, navigate]);
 
+  // MENGHITUNG TOTAL HARGA OTOMATIS
   useEffect(() => {
     if (room && formData.check_in_date && formData.check_out_date) {
       const start = new Date(formData.check_in_date);
       const end = new Date(formData.check_out_date);
-      const diffTime = Math.abs(end - start);
+      const diffTime = end - start;
       const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
 
       if (diffDays > 0) {
@@ -72,30 +73,34 @@ const Reserve = () => {
     }
   }, [formData, room]);
 
-  const handleSubmit = async (e) => {
+  // LOGIKA KIRIM DATA KE HALAMAN PEMBAYARAN
+  const handleSubmit = (e) => {
     e.preventDefault();
-    setSubmitting(true);
-    try {
-      await bookingService.create({
-        room_id: id,
-        room_count: parseInt(formData.room_count),
-        check_in_date: formData.check_in_date,
-        check_out_date: formData.check_out_date,
-        notes: formData.notes,
-      });
-
-      alert("Permohonan Reservasi Terkirim. Menunggu Konfirmasi Admin.");
-      navigate("/dashboard");
-    } catch (err) {
-      console.error("Booking failed:", err);
-      const msg = err.response?.data?.message || "Gagal memproses reservasi.";
-      alert(msg);
-      if (err.response?.status === 401) {
-        navigate("/login");
-      }
-    } finally {
-      setSubmitting(false);
+    
+    if (totalPrice <= 0) {
+      alert("Mohon pilih tanggal check-in dan check-out yang valid.");
+      return;
     }
+
+    setSubmitting(true);
+
+    // Ambil nama user dari localStorage (asumsi disimpan saat login)
+    const userName = localStorage.getItem("user_name") || "Tamu StayEase";
+
+    // Bungkus data untuk dikirim ke UserPayment.jsx
+    const dataPemesanan = {
+      room_id: id,
+      room_count: parseInt(formData.room_count),
+      check_in_date: formData.check_in_date,
+      check_out_date: formData.check_out_date,
+      notes: formData.notes,
+      total_bayar: totalPrice,
+      nama_penyewa: userName
+    };
+
+    // Pindah ke halaman pembayaran dengan membawa data
+    navigate("/pay", { state: { dataPemesanan } });
+    setSubmitting(false);
   };
 
   if (loading)
@@ -124,7 +129,7 @@ const Reserve = () => {
                 Pesan <br /> <span className="text-blue-600">Kamar.</span>
               </h1>
               <p className="text-slate-400 font-medium text-sm max-w-md leading-relaxed">
-                Formulir pemesanan kamar StayEase. Permintaan Anda akan segera diproses oleh admin kami.
+                Silakan lengkapi formulir. Anda akan diarahkan ke halaman pembayaran setelah klik tombol di bawah.
               </p>
             </div>
 
@@ -185,26 +190,23 @@ const Reserve = () => {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="btn-premium bg-slate-950 text-white w-full py-8 text-sm tracking-wider uppercase shadow-3xl shadow-slate-200 group relative overflow-hidden"
+                  className="bg-slate-950 text-white w-full py-8 text-sm tracking-wider uppercase shadow-3xl shadow-slate-200 group relative overflow-hidden rounded-2xl"
                 >
                   <span className="relative z-10 flex items-center justify-center gap-4">
                     {submitting ? <FontAwesomeIcon icon={faSpinner} spin /> : (
                       <>
-                        Kirim Reservasi <FontAwesomeIcon icon={faCheckCircle} className="group-hover:scale-125 transition-transform" />
+                        Lanjut ke Pembayaran <FontAwesomeIcon icon={faChevronRight} className="group-hover:translate-x-2 transition-transform" />
                       </>
                     )}
                   </span>
                 </button>
-                <p className="text-[9px] font-bold text-center mt-6 uppercase tracking-wider text-slate-400">
-                  Dengan mengirimkan formulir, Anda menyetujui Syarat & Ketentuan StayEase.
-                </p>
               </div>
             </form>
           </div>
 
           {/* RIGHT: UNIT PREVIEW SECTION */}
           <div className="w-full lg:w-[420px] animate-slideInRight">
-            <div className="sticky top-40 bg-slate-950 rounded-4xl md:rounded-[3rem] text-white p-6 sm:p-10 overflow-hidden shadow-3xl shadow-slate-200">
+            <div className="sticky top-40 bg-slate-950 rounded-[3rem] text-white p-6 sm:p-10 overflow-hidden shadow-3xl shadow-slate-200">
               <div className="absolute top-[-10%] right-[-10%] w-64 h-64 bg-blue-600 rounded-full blur-[100px] opacity-20"></div>
 
               <div className="relative z-10">
@@ -227,13 +229,15 @@ const Reserve = () => {
                     </div>
 
                     <div className="space-y-6 pt-10 border-t border-white/5">
-                      <div className="flex justify-between items-center text-xs font-bold uppercase tracking-wider">
-                        <span className="text-slate-500">Harga Dasar</span>
+                      <div className="flex justify-between items-center text-xs font-bold uppercase tracking-wider text-slate-400">
+                        <span>Harga / Malam</span>
                         <span>Rp {room.price_per_night?.toLocaleString()}</span>
                       </div>
-                      <div className="flex justify-between items-center text-xs font-bold uppercase tracking-wider">
-                        <span className="text-slate-500">Biaya Layanan</span>
-                        <span className="text-blue-400">Gratis / Termasuk</span>
+                      <div className="flex justify-between items-center text-xs font-bold uppercase tracking-wider text-slate-400">
+                        <span>Durasi Inap</span>
+                        <span>
+                          {totalPrice > 0 ? (totalPrice / (room.price_per_night * formData.room_count)) : 0} Malam
+                        </span>
                       </div>
                       <div className="h-px bg-white/5 mx-2"></div>
                       <div className="flex justify-between items-end">
@@ -245,7 +249,7 @@ const Reserve = () => {
                     <div className="p-6 bg-white/5 rounded-4xl border border-white/10 flex items-start gap-4">
                       <FontAwesomeIcon icon={faShieldHalved} className="text-blue-500 mt-1" />
                       <div className="text-[9px] font-medium leading-relaxed text-slate-400">
-                        StayEase menjamin keamanan, layanan 24/7, dan privasi data untuk setiap tamu yang menginap.
+                        Keamanan & Privasi Terjamin. Pembayaran menggunakan QRIS otomatis akan diverifikasi oleh Admin.
                       </div>
                     </div>
                   </div>

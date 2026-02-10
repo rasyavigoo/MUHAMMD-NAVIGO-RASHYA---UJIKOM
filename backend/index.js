@@ -6,7 +6,7 @@ import { routerAuth } from "./src/routes/Auth.js";
 import { routerUser } from "./src/routes/User.js";
 import { routerRoom } from "./src/routes/Room.js";
 import { routerBooking } from "./src/routes/Booking.js";
-
+import { routerPayment } from "./src/routes/Payment.js";
 // Express setup
 const app = express();
 const port = process.env.PORT || 3000;
@@ -21,6 +21,7 @@ app.use("/auth", routerAuth);
 app.use("/users", routerUser);
 app.use("/rooms", routerRoom);
 app.use("/bookings", routerBooking);
+app.use("/payments", routerPayment);
 
 // Health check
 app.get("/", (req, res) => {

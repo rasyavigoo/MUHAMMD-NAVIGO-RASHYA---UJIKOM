@@ -22,6 +22,7 @@ import { bookingService } from "../../services/api";
 const BookingHub = () => {
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [searchTerm, setSearchTerm] = useState(""); // State untuk pencarian
 
   const fetchBookings = async () => {
     try {
@@ -33,7 +34,7 @@ const BookingHub = () => {
 
       const mapped = data.map((b) => ({
         id: b.id,
-        user: b.User?.nama || "User-" + b.user_id,
+        user: b.User?.nama || b.nama_penyewa || "User-" + b.user_id,
         room: b.Room?.type_name || "Room-" + b.room_id,
         checkIn: b.check_in_date
           ? new Date(b.check_in_date).toLocaleDateString("id-ID", { day: 'numeric', month: 'short', year: 'numeric' })
@@ -56,13 +57,19 @@ const BookingHub = () => {
     fetchBookings();
   }, []);
 
+  // LOGIKA PENCARIAN
+  const filteredBookings = bookings.filter(booking => 
+    booking.user.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    booking.room.toLowerCase().includes(searchTerm.toLowerCase())
+  );
+
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 8;
 
-  const totalPages = Math.ceil(bookings.length / itemsPerPage);
+  const totalPages = Math.ceil(filteredBookings.length / itemsPerPage);
   const indexOfLastItem = currentPage * itemsPerPage;
   const indexOfFirstItem = indexOfLastItem - itemsPerPage;
-  const currentItems = bookings.slice(indexOfFirstItem, indexOfLastItem);
+  const currentItems = filteredBookings.slice(indexOfFirstItem, indexOfLastItem);
 
   const stats = [
     { label: "Total Reservasi", count: bookings.length, icon: faHistory, color: "text-slate-900", bg: "bg-slate-100" },
@@ -71,7 +78,7 @@ const BookingHub = () => {
     { label: "Menunggu", count: bookings.filter(h => h.status === "pending").length, icon: faClock, color: "text-amber-600", bg: "bg-amber-50" },
   ];
 
-  const handleAction = async (action, id, params = {}) => {
+  const handleAction = async (action, id) => {
     if (!window.confirm(`Lakukan tindakan ini pada data reservasi?`)) return;
     try {
       setLoading(true);
@@ -101,7 +108,7 @@ const BookingHub = () => {
             Daftar <span className="text-blue-600">Reservasi.</span>
           </h1>
           <p className="text-slate-400 font-medium text-sm">
-            Pantau dan proses seluruh reservasi kamar pelanggan.
+            Pantau dan proses seluruh reservasi yang sudah dibayar.
           </p>
         </div>
 
@@ -113,10 +120,12 @@ const BookingHub = () => {
             <input
               type="text"
               placeholder="Cari nama pelanggan..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
               className="w-full pl-14 pr-6 py-4 bg-white border border-slate-100 rounded-2xl text-xs font-bold uppercase tracking-wider outline-none focus:border-blue-600 transition-all shadow-sm"
             />
           </div>
-          <button className="bg-emerald-600 text-white px-8 py-4 rounded-2xl font-bold text-xs uppercase tracking-wider shadow-xl shadow-emerald-500/20 hover:bg-emerald-700 transition-all active:scale-95 flex items-center gap-3">
+          <button onClick={() => window.print()} className="bg-emerald-600 text-white px-8 py-4 rounded-2xl font-bold text-xs uppercase tracking-wider shadow-xl shadow-emerald-500/20 hover:bg-emerald-700 transition-all active:scale-95 flex items-center gap-3">
             <FontAwesomeIcon icon={faFileDownload} /> Unduh Data
           </button>
         </div>
@@ -146,13 +155,6 @@ const BookingHub = () => {
             </div>
             <h2 className="font-bold text-slate-900 uppercase text-lg tracking-tight">Riwayat Reservasi</h2>
           </div>
-          <div className="flex items-center gap-2">
-            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Urutkan:</span>
-            <select className="bg-transparent text-[10px] font-bold uppercase tracking-wider outline-none cursor-pointer text-blue-600">
-              <option>Data Terbaru</option>
-              <option>Prioritas Status</option>
-            </select>
-          </div>
         </div>
 
         <div className="overflow-x-auto">
@@ -174,6 +176,10 @@ const BookingHub = () => {
                     <FontAwesomeIcon icon={faSpinner} spin size="2x" className="text-blue-600 mb-4" />
                     <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Memuat Data Reservasi...</p>
                   </td>
+                </tr>
+              ) : currentItems.length === 0 ? (
+                <tr>
+                  <td colSpan="6" className="py-20 text-center text-slate-400 font-bold uppercase text-xs">Data Tidak Ditemukan</td>
                 </tr>
               ) : (
                 currentItems.map((row) => (
@@ -201,18 +207,19 @@ const BookingHub = () => {
                     </td>
                     <td className="px-8 py-4 text-center">
                       <span
-                        className={`px-3 py-1.5 rounded-lg text-[9px] font-bold uppercase tracking-wider shadow-sm ${row.status === "checked_out" ? "bg-slate-100 text-slate-500" :
+                        className={`px-3 py-1.5 rounded-lg text-[9px] font-bold uppercase tracking-wider shadow-sm ${
+                          row.status === "checked_out" ? "bg-slate-100 text-slate-500" :
                           row.status === "checked_in" ? "bg-blue-600 text-white shadow-blue-500/20" :
-                            row.status === "approved" ? "bg-emerald-500 text-white shadow-emerald-500/20" :
-                              row.status === "pending" ? "bg-amber-500 text-white shadow-amber-500/20" :
-                                "bg-rose-100 text-rose-600"
-                          }`}
+                          row.status === "approved" ? "bg-emerald-500 text-white shadow-emerald-500/20" :
+                          row.status === "pending" ? "bg-amber-500 text-white shadow-amber-500/20" :
+                          "bg-rose-100 text-rose-600"
+                        }`}
                       >
                         {row.status === "pending" ? "Menunggu" :
                           row.status === "approved" ? "Disetujui" :
-                            row.status === "rejected" ? "Ditolak" :
-                              row.status === "checked_in" ? "Check-In" :
-                                row.status === "checked_out" ? "Selesai" : row.status}
+                          row.status === "rejected" ? "Ditolak" :
+                          row.status === "checked_in" ? "Check-In" :
+                          row.status === "checked_out" ? "Selesai" : row.status}
                       </span>
                     </td>
                     <td className="px-8 py-4 text-right">
